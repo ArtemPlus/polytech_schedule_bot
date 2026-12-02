@@ -43,51 +43,24 @@ def format_day(lessons: list[dict], day: str, group_name, last_update):
 
 def format_search(lessons, teacher_query=None):
     if not lessons:
-        if teacher_query:
-            return f"🔎 По запросу «{teacher_query}» пар на этой неделе не найдено."
-        return "Пар не найдено."
-
+        return "На этой неделе пар не найдено."
+        
     lines = []
-    if teacher_query:
-        lines.append(f"🔎 Поиск по преподавателю: {teacher_query}")
-        lines.append("----")
-    
     current_date = None
     for lesson in lessons:
         if lesson["date"] != current_date:
             current_date = lesson["date"]
             d = date.fromisoformat(current_date)
-            
-            if lines: 
-                lines.append("")
-            
-            day_name = WEEK[d.weekday()] 
-            lines.append(f"📅 {day_name} - {d.day} {MONTH[d.month]} {d.year}")
-            lines.append("----")
-            
+            lines.append(f"\n📅 {WEEK[d.weekday()]} - {d.day} {MONTH[d.month]} {d.year}")
+        
         num = lesson["number"]
-        time_str = BELL_TIMES.get(num, "??:??-??:??")
+        time_str = BELL_TIMES.get(num, "") 
         
-        subject = lesson["subject"] or "❌ Пары нет"
-        lines.append(f"{num}. {time_str} - {subject}")
-        
-        if lesson["subject"]: 
-            if lesson["subgroup"] is not None:
-                lines.append(f"   • Подгруппа: {lesson['subgroup']}")
-            lines.append(f"   • Группа: {lesson['group_name']}")
-            lines.append(f"   • Тип: {lesson['type']}")
-            lines.append(f"   • Препод: {lesson['teacher']}")
-            lines.append(f"   • Кабинет: {lesson['cabinet']}")
-        else:
-            pass 
-            
+        lines.append(f"{num}. {time_str} - {lesson['subject']}")
+        lines.append(f"   • Группа: {lesson['group_name']}")
+        if lesson["subgroup"] is not None:
+            lines.append(f"   • Подгруппа: {lesson['subgroup']}")
+        lines.append(f"   • Тип: {lesson['type']}")
+        lines.append(f"   • Кабинет: {lesson['cabinet']}")
         lines.append(" ")
     return "\n".join(lines)
-
-# if __name__ == "__main__":
-#     from datetime import date
-#     from database.db import get_lessons_by_teacher
-
-#     query = "Павлова"
-#     lessons = get_lessons_by_teacher(date.today().isoformat(), query)
-#     print(format_search(lessons, query))

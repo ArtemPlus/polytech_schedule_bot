@@ -200,8 +200,6 @@ def get_lessons_by_teacher(iso_date, teacher_query, db_name=DB_PATH):
               AND teacher IS NOT NULL
             ORDER BY date, number, subgroup, group_name
         ''', [monday.isoformat(), saturday.isoformat()]).fetchall()
-
-        # Регистронезависимый фильтр в Python — SQLite LIKE ненадёжен для кириллицы
         q = teacher_query.strip().lower().replace("ё", "е")
         result = []
         for r in rows:
