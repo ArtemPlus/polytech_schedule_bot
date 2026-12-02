@@ -184,3 +184,30 @@ def get_last_update(group_name, db_name=DB_PATH):
             return res.fetchone()
     finally:
         conn.close()
+
+def get_lessons_by_teacher(iso_date, teacher_query, db_name=DB_PATH):
+    connection = sqlite3.connect(db_name)
+    connection.row_factory = sqlite3.Row
+    try:
+        today = date.fromisoformat(iso_date)
+        monday = today - timedelta(days=today.weekday())
+        saturday = monday + timedelta(days=5)
+
+        rows = connection.execute('''
+            SELECT group_name, number, date, type, subject, subgroup, teacher, cabinet
+            FROM lessons
+            WHERE date BETWEEN ? AND ?
+              AND teacher IS NOT NULL
+            ORDER BY date, number, subgroup, group_name
+        ''', [monday.isoformat(), saturday.isoformat()]).fetchall()
+
+        # Регистронезависимый фильтр в Python — SQLite LIKE ненадёжен для кириллицы
+        q = teacher_query.strip().lower().replace("ё", "е")
+        result = []
+        for r in rows:
+            teacher = (r["teacher"] or "").lower().replace("ё", "е")
+            if q in teacher:
+                result.append(dict(r))
+        return result
+    finally:
+        connection.close()

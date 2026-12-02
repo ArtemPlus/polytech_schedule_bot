@@ -3,8 +3,8 @@ from vkbottle.bot import MessageEvent
 from config import WEEK, MATERIALS
 from dotenv import load_dotenv
 from os import getenv
-from database.db import get_lesson, track_user, create_db, get_group_by_id, set_group_by_id, reset_user_group, get_active_user, get_last_update
-from formatter import format_day
+from database.db import get_lesson, track_user, create_db, get_group_by_id, set_group_by_id, reset_user_group, get_active_user, get_last_update, get_lessons_by_teacher
+from formatter import format_day, format_search
 from parser_run import build_url, is_group_supported
 from datetime import datetime, timedelta, date
 from log_config import setup_logging
@@ -57,19 +57,21 @@ async def cmd_begin(message):
     ])
     await message.answer(text)
 
+
 @bot.on.message(text=["start", "Start"])
 async def hello(message):
     await asyncio.to_thread(track_user, message.from_id)
     text = "\n".join([
-    "Бот показывает расписание для любых групп Инженерного и Технологического факультетов",
-    "======",
-    "Today, today, td, Td -> расписание на сегодня",
-    "Tomorrow, tomorrow, tm, Tm -> расписание на завтра",
-    "Week, week, wk, Wk -> расписание на неделю (при выполнении комнады в сб/вс - будет показано расписание на следующую неделю)",
-    "======",
-    "Change, change, cg, Cg -> сбросить текущую группу и задать новую",
-    "mt, Mt, materials, Materials -> ссылки на учебники и методички"
-])
+        "Бот показывает расписание для любых групп Инженерного и Технологического факультетов",
+        "======",
+        "Today, today, td, Td -> расписание на сегодня",
+        "Tomorrow, tomorrow, tm, Tm -> расписание на завтра",
+        "Week, week, wk, Wk -> расписание на неделю (при выполнении команды в сб/вс - будет показано расписание на следующую неделю)",
+        "Find <фамилия>, find <фамилия> -> поиск пар по преподавателю на текущей неделе (например, Find Дегальцева)",
+        "======",
+        "Change, change, cg, Cg -> сбросить текущую группу и задать новую",
+        "mt, Mt, materials, Materials -> ссылки на учебники и методички"
+    ])
     await message.answer(text)
 
 @bot.on.message(text=["Change", "change", "cg", "Cg"])
@@ -115,6 +117,22 @@ async def cmd_week(message):
     text = await make_answer(today, group_name)
     keyboard = build_week_keyboard(today)
     await message.answer(text, keyboard=keyboard)
+
+
+@bot.on.message(regex=r"(?i)^find\s+(.+)$")
+async def cmd_find(message, match):
+    await asyncio.to_thread(track_user, message.from_id)
+    query = match[0].strip()
+    
+    lessons = await asyncio.to_thread(
+        get_lessons_by_teacher, date.today().isoformat(), query
+    )
+    text = await asyncio.to_thread(format_search, lessons, query)
+
+    limit = 4000
+    for i in range(0, len(text), limit):
+        chunk = text[i:i+limit]
+        await message.answer(chunk)
 
 @bot.on.message(text=["Mt", "mt", "materials", "Materials"])
 async def cmd_materials(message):

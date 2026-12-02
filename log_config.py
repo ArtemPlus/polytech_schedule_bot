@@ -9,7 +9,6 @@ LOG_FILE = LOG_DIR / "bot.log"
 
 
 def setup_logging():
-    """Настройка логирования: файл logs/bot.log с ротацией 5 МБ x 3 старых файла."""
     root = logging.getLogger()
     # защита от двойной настройки (бот импортирует parser_run и настраивает логи сам)
     if root.handlers:

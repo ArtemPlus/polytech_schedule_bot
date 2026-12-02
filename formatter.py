@@ -1,5 +1,5 @@
 import logging
-from config import BELL_TIMES, MONTH
+from config import BELL_TIMES, MONTH, WEEK
 from datetime import date, datetime
 from parser_run import current_this_week
 
@@ -40,15 +40,54 @@ def format_day(lessons: list[dict], day: str, group_name, last_update):
     lines.append("----")
     lines.append("Посмотреть оригинал расписания на сайте БТИ - {{SOURCE}}")
     return "\n".join(lines)
-# def format_search(lessons):
-#     for lesson in lessons:
-#         if lesson["date"] != current_date:
-#             current_date = lesson["date"]
-#             print(f"\n📅 {current_date}")
-#         print(f'{lesson["number"]}: {lesson["group_name"]}')
-#         if lesson["subgroup"] is not None:
-#             print(f"   • Подгруппа: {lesson['subgroup']}")
-#         print(f"   • Тип: {lesson["type"]}")
-#         print(f"   • Препод: {lesson['teacher']}")
-#         print(f"   • Кабинет: {lesson['cabinet']}")
-# format_search([{'group_name': 'БТ-61', 'number': 2, 'date': '2026-10-06', 'type': 'Лекция', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '02Б'}, {'group_name': 'ИСТ-61', 'number': 2, 'date': '2026-10-06', 'type': 'Лекция', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '02Б'}, {'group_name': 'ИСТ-62', 'number': 2, 'date': '2026-10-06', 'type': 'Лекция', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '02Б'}, {'group_name': 'КТМ-61', 'number': 2, 'date': '2026-10-06', 'type': 'Лекция', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '02Б'}, {'group_name': 'ПС-61', 'number': 2, 'date': '2026-10-06', 'type': 'Лекция', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '02Б'}, {'group_name': 'С-61', 'number': 2, 'date': '2026-10-06', 'type': 'Лекция', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '02Б'}, {'group_name': 'БТ-61', 'number': 4, 'date': '2026-10-06', 'type': 'Практическое занятие', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '216А'}, {'group_name': 'ПС-61', 'number': 4, 'date': '2026-10-06', 'type': 'Практическое занятие', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '216А'}, {'group_name': 'С-61', 'number': 5, 'date': '2026-10-06', 'type': 'Практическое занятие', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '216А'}, {'group_name': 'КТМ-61', 'number': 3, 'date': '2026-10-07', 'type': 'Практическое занятие', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '216А'}, {'group_name': 'ИСТ-61', 'number': 4, 'date': '2026-10-07', 'type': 'Практическое занятие', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '216А'}, {'group_name': 'ИСТ-62', 'number': 5, 'date': '2026-10-07', 'type': 'Практическое занятие', 'subject': 'История России', 'subgroup': None, 'teacher': 'проф. д.н. Дегальцева Е.А.', 'cabinet': '216А'}])
+
+def format_search(lessons, teacher_query=None):
+    if not lessons:
+        if teacher_query:
+            return f"🔎 По запросу «{teacher_query}» пар на этой неделе не найдено."
+        return "Пар не найдено."
+
+    lines = []
+    if teacher_query:
+        lines.append(f"🔎 Поиск по преподавателю: {teacher_query}")
+        lines.append("----")
+    
+    current_date = None
+    for lesson in lessons:
+        if lesson["date"] != current_date:
+            current_date = lesson["date"]
+            d = date.fromisoformat(current_date)
+            
+            if lines: 
+                lines.append("")
+            
+            day_name = WEEK[d.weekday()] 
+            lines.append(f"📅 {day_name} - {d.day} {MONTH[d.month]} {d.year}")
+            lines.append("----")
+            
+        num = lesson["number"]
+        time_str = BELL_TIMES.get(num, "??:??-??:??")
+        
+        subject = lesson["subject"] or "❌ Пары нет"
+        lines.append(f"{num}. {time_str} - {subject}")
+        
+        if lesson["subject"]: 
+            if lesson["subgroup"] is not None:
+                lines.append(f"   • Подгруппа: {lesson['subgroup']}")
+            lines.append(f"   • Группа: {lesson['group_name']}")
+            lines.append(f"   • Тип: {lesson['type']}")
+            lines.append(f"   • Препод: {lesson['teacher']}")
+            lines.append(f"   • Кабинет: {lesson['cabinet']}")
+        else:
+            pass 
+            
+        lines.append(" ")
+    return "\n".join(lines)
+
+# if __name__ == "__main__":
+#     from datetime import date
+#     from database.db import get_lessons_by_teacher
+
+#     query = "Павлова"
+#     lessons = get_lessons_by_teacher(date.today().isoformat(), query)
+#     print(format_search(lessons, query))
