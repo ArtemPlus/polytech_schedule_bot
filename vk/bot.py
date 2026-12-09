@@ -1,12 +1,12 @@
 from vkbottle import Bot, Keyboard, Callback, GroupEventType
 from vkbottle.bot import MessageEvent
-from config import WEEK, MATERIALS, TEACHERS
+from config import WEEK, MATERIALS, TEACHERS, GROUP_LIST
 from dotenv import load_dotenv
 from os import getenv
 from math import ceil
 from database.db import get_lesson, track_user, create_db, get_group_by_id, set_group_by_id, reset_user_group, get_active_user, get_last_update, get_lessons_by_teacher
 from formatter import format_day, format_search
-from parser_run import build_url, is_group_supported
+from parser_run import build_url
 from datetime import datetime, timedelta, date
 from log_config import setup_logging
 import asyncio
@@ -21,6 +21,43 @@ bot = Bot(BOT_TOKEN)
 
 
 ITEMS_PER_PAGE = 7
+GROUPS_PER_PAGE = 7
+
+def build_groups_page_keyboard(page: int = 0):
+    """Строит клавиатуру для выбора группы."""
+    total_pages = ceil(len(GROUP_LIST) / GROUPS_PER_PAGE)
+    page = max(0, min(page, total_pages - 1))
+    
+    start_idx = page * GROUPS_PER_PAGE
+    end_idx = start_idx + GROUPS_PER_PAGE
+    page_groups = GROUP_LIST[start_idx:end_idx]
+
+    keyboard = Keyboard(inline=True)
+    
+
+    for i, group in enumerate(page_groups):
+        if i > 0 and i % 2 == 0:
+            keyboard.row()
+        keyboard.add(
+            Callback(group, payload={"cmd": "set_group", "group_name": group})
+        )
+    
+
+    keyboard.row()
+    
+    if page > 0:
+        keyboard.add(Callback("◀", payload={"cmd": "group_page", "page": page - 1}))
+    else:
+        keyboard.add(Callback("·", payload={"cmd": "ignore"}))
+        
+    keyboard.add(Callback(f"{page + 1}/{total_pages}", payload={"cmd": "ignore"}))
+    
+    if page < total_pages - 1:
+        keyboard.add(Callback("▶", payload={"cmd": "group_page", "page": page + 1}))
+    else:
+        keyboard.add(Callback("·", payload={"cmd": "ignore"}))
+
+    return keyboard.get_json()
 
 def get_teachers_list():
     """Возвращает отсортированный список кортежей (key, info) для пагинации."""
@@ -38,7 +75,7 @@ def build_teachers_page_keyboard(page: int = 0):
 
     keyboard = Keyboard(inline=True)
     
-    # 1. Кнопки преподавателей: по 2 в ряд
+
     for i, (key, info) in enumerate(page_teachers):
         if i > 0 and i % 2 == 0:
             keyboard.row()
@@ -46,7 +83,7 @@ def build_teachers_page_keyboard(page: int = 0):
             Callback(info["short"], payload={"cmd": "teacher", "teacher_id": key})
         )
     
-    # 2. Ряд навигации (ровно 3 кнопки)
+
     keyboard.row()
     
     if page > 0:
@@ -90,16 +127,17 @@ def build_week_keyboard(target_date: date):
     return keyboard.get_json()
 
 # -- Handler command
-@bot.on.message(text=["Начать"])
+@bot.on.message(text=["Начать", "start", "Start"])
 async def cmd_begin(message):
-    text = "\n".join([
-        "Привет! Этот бот показывает расписание для выбранной группы.",
-        "Показ расписания производится на основе данных с сайта БТИ.",
-        "Актуализация расписания в боте происходит каждые 6 часов, начиная с полуночи текущего дня."
-        "Для начала работы с ботом в ответном сообщении введи свою группу.",
-        "Вводи её официальное название, соблюдая регистр, например, ИСТ-61, КТМ-61 и т.д."
-    ])
-    await message.answer(text)
+    await asyncio.to_thread(track_user, message.from_id)
+    
+    # Если группа уже выбрана, можно сразу показать меню (опционально)
+    group_name = await asyncio.to_thread(get_group_by_id, message.from_id)
+    if group_name:
+        await message.answer(f"Твоя текущая группа: {group_name}. Чтобы сменить, выбери новую:")
+    
+    keyboard = build_groups_page_keyboard(0)
+    await message.answer("Выбери свою учебную группу (листай кнопками ◀ ▶):", keyboard=keyboard)
 
 
 @bot.on.message(text=["start", "Start"])
@@ -122,7 +160,9 @@ async def hello(message):
 async def cmd_change(message):
     await asyncio.to_thread(track_user, message.from_id)
     await asyncio.to_thread(reset_user_group, message.from_id)
-    await message.answer("Текущая группа сброшена. Напиши название группы, для которой ты хочешь получить расписание")
+    
+    keyboard = build_groups_page_keyboard(0)
+    await message.answer("Текущая группа сброшена. Выбери новую:", keyboard=keyboard)
 
 @bot.on.message(text=["Today", "today", "td", "Td"])
 async def cmd_td(message):
@@ -216,6 +256,30 @@ async def handle_event(event: MessageEvent):
         text = await make_answer(target_date, group_name)
         keyboard = build_week_keyboard(target_date)
         await event.edit_message(text, keyboard=keyboard)
+    elif cmd == "group_page":
+        await event.ctx_api.messages.send_message_event_answer(
+            event_id=event.event_id,
+            user_id=event.user_id,
+            peer_id=event.peer_id,
+        )
+        page = event.payload.get("page", 0)
+        keyboard = build_groups_page_keyboard(page)
+        await event.edit_message("Выбери свою учебную группу (листай кнопками ◀ ▶):", keyboard=keyboard)
+
+    elif cmd == "set_group":
+        await event.ctx_api.messages.send_message_event_answer(
+            event_id=event.event_id,
+            user_id=event.user_id,
+            peer_id=event.peer_id,
+        )
+        group_name = event.payload.get("group_name")
+        await asyncio.to_thread(set_group_by_id, event.user_id, group_name)
+        
+        text = (
+            f"✅ Твоя группа: {group_name}\n"
+            "Введи Start или start (без / в начале) для просмотра доступных команд"
+        )
+        await event.edit_message(text, keyboard=None)
     elif cmd == "find_page":
         await event.ctx_api.messages.send_message_event_answer(
             event_id=event.event_id,
@@ -265,15 +329,12 @@ async def handler(message):
         return
     user_id = message.from_id
     await asyncio.to_thread(track_user, user_id)
-    if await asyncio.to_thread(get_group_by_id, user_id):
+    
+    # Если группа не выбрана — просим выбрать через кнопки
+    if not await asyncio.to_thread(get_group_by_id, user_id):
+        keyboard = build_groups_page_keyboard(0)
+        await message.answer("Пожалуйста, сначала выбери свою группу из списка:", keyboard=keyboard)
         return
-    else:
-        if await asyncio.to_thread(is_group_supported, message.text.strip()):
-            group_name = message.text.strip()
-            await asyncio.to_thread(set_group_by_id, user_id, group_name)
-            await message.answer(f"Записал! Твоя группа - {group_name}. Введи Start или start (без / в начале) для просмотра доступных команд")
-        else:
-            await message.answer("Такая группа не найдена, либо к тебе ни привязана никакая группа. Попробуй ввести свою группу ещё раз, соблюдая регистр, например, ИСТ-61")
 
     
     

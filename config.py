@@ -48,6 +48,30 @@ MATERIALS = {"Вышмат. Клетеник": "https://lib.ysu.am/disciplines_b
              "Английский. Учебник Андрианова": "https://disk.yandex.ru/i/JzlBx9Guvvv7mA"}
 
 TEACHERS = {
+    "clueva_vv": {
+        "short": "Павлова",
+        "name": "Павлова Наталья Валерьевна",
+        "email": "pnv@bti.secna.ru",
+        "query": "Павлова"
+    },
+    "clueva_vv": {
+        "short": "Клюева",
+        "name": "Клюева Юлия Викторовна",
+        "email": "inyaz@bti.secna.ru",
+        "query": "Клюева"
+    },
+    "elesina_vv": {
+        "short": "Елесина",
+        "name": "Елесина Виктория Васильевна",
+        "email": "viva@bti.secna.ru",
+        "query": "Елесина"
+    },
+    "cyganok_sn": {
+        "short": "Цыганок",
+        "name": "Цыганок Сергей Николаевич",
+        "email": "grey@bti.secna.ru",
+        "query": "Цыганок"
+    },
     "abramenko_ds": {
         "short": "Абраменко",
         "name": "Абраменко Денис Сергеевич",
@@ -83,18 +107,6 @@ TEACHERS = {
         "name": "Верещагин Александр Леонидович",
         "email": "val@bti.secna.ru",
         "query": "Верещагин А.Л."
-    },
-    "glem_in_am": {
-        "short": "Глемин",
-        "name": "Глемин Александр Михайлович",
-        "email": "",  # В списке почт отсутствует
-        "query": "Глемин"
-    },
-    "gridina_av": {
-        "short": "Гридина",
-        "name": "Гридина Анна Викторовна",
-        "email": "",  # В списке почт отсутствует
-        "query": "Гридина"
     },
     "degaltseva_ea": {
         "short": "Дегальцева",
