@@ -322,6 +322,15 @@ async def handle_event(event: MessageEvent):
         )
         
         await event.edit_message("Группа выбрана", keyboard=None)
+    elif cmd == "find_page":
+        await event.ctx_api.messages.send_message_event_answer(
+            event_id=event.event_id,
+            user_id=event.user_id,
+            peer_id=event.peer_id,
+        )
+        page = event.payload.get("page", 0)
+        keyboard = build_teachers_page_keyboard(page)
+        await event.edit_message("Выбери преподавателя (листай кнопками ◀ ▶):", keyboard=keyboard)
 
     elif cmd == "teacher":
         await event.ctx_api.messages.send_message_event_answer(
