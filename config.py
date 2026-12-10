@@ -48,7 +48,7 @@ MATERIALS = {"Вышмат. Клетеник": "https://lib.ysu.am/disciplines_b
              "Английский. Учебник Андрианова": "https://disk.yandex.ru/i/JzlBx9Guvvv7mA"}
 
 TEACHERS = {
-    "clueva_vv": {
+    "pavlova_nv": {
         "short": "Павлова",
         "name": "Павлова Наталья Валерьевна",
         "email": "pnv@bti.secna.ru",

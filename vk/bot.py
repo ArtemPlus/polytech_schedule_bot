@@ -1,4 +1,4 @@
-from vkbottle import Bot, Keyboard, Callback, GroupEventType
+from vkbottle import Bot, Keyboard, Callback, GroupEventType, Text, KeyboardButtonColor
 from vkbottle.bot import MessageEvent
 from config import WEEK, MATERIALS, TEACHERS, GROUP_LIST
 from dotenv import load_dotenv
@@ -22,6 +22,23 @@ bot = Bot(BOT_TOKEN)
 
 ITEMS_PER_PAGE = 7
 GROUPS_PER_PAGE = 7
+
+def build_main_keyboard():
+    keyboard = Keyboard(one_time=False, inline=False)
+    
+    keyboard.add(Text("Сегодня"), color=KeyboardButtonColor.PRIMARY)
+    keyboard.add(Text("Завтра"), color=KeyboardButtonColor.PRIMARY)
+    keyboard.add(Text("Неделя"), color=KeyboardButtonColor.PRIMARY)
+    keyboard.row()
+    
+    keyboard.add(Text("Найти препода"), color=KeyboardButtonColor.SECONDARY)
+    keyboard.add(Text("Материалы"), color=KeyboardButtonColor.SECONDARY)
+    keyboard.row()
+    
+    keyboard.add(Text("Сменить группу"), color=KeyboardButtonColor.SECONDARY)
+    keyboard.add(Text("Помощь"), color=KeyboardButtonColor.SECONDARY)
+    
+    return keyboard.get_json()
 
 def build_groups_page_keyboard(page: int = 0):
     """Строит клавиатуру для выбора группы."""
@@ -99,6 +116,7 @@ def build_teachers_page_keyboard(page: int = 0):
         keyboard.add(Callback("·", payload={"cmd": "ignore"}))
 
     return keyboard.get_json()
+
 async def make_answer(target_date: date, group_name: str):
     day = target_date.weekday()
     if day == 6:
@@ -130,14 +148,17 @@ def build_week_keyboard(target_date: date):
 @bot.on.message(text=["Начать", "start", "Start"])
 async def cmd_begin(message):
     await asyncio.to_thread(track_user, message.from_id)
-    
-    # Если группа уже выбрана, можно сразу показать меню (опционально)
     group_name = await asyncio.to_thread(get_group_by_id, message.from_id)
-    if group_name:
-        await message.answer(f"Твоя текущая группа: {group_name}. Чтобы сменить, выбери новую:")
     
-    keyboard = build_groups_page_keyboard(0)
-    await message.answer("Выбери свою учебную группу (листай кнопками ◀ ▶):", keyboard=keyboard)
+    if group_name:
+        text = (
+            f"Твоя текущая группа: {group_name}.\n"
+            "Выбери действие на клавиатуре ниже или напиши команду."
+        )
+        await message.answer(text) 
+    else:
+        text = "Привет! Для начала выбери свою группу:"
+        await message.answer(text, keyboard=build_groups_page_keyboard(0))
 
 
 @bot.on.message(text=["start", "Start"])
@@ -156,15 +177,30 @@ async def hello(message):
     ])
     await message.answer(text)
 
-@bot.on.message(text=["Change", "change", "cg", "Cg"])
+@bot.on.message(text=["Change", "change", "cg", "Cg", "Сменить группу"])
 async def cmd_change(message):
     await asyncio.to_thread(track_user, message.from_id)
     await asyncio.to_thread(reset_user_group, message.from_id)
     
-    keyboard = build_groups_page_keyboard(0)
-    await message.answer("Текущая группа сброшена. Выбери новую:", keyboard=keyboard)
+    # 1. Убираем старую reply-клавиатуру (отправляем пустую)
+    empty_kb = Keyboard(one_time=True, inline=False).get_json()
+    await message.answer("Текущая группа сброшена.", keyboard=empty_kb)
+    
+    # 2. Показываем inline-меню для выбора новой
+    await message.answer("Выбери новую группу:", keyboard=build_groups_page_keyboard(0))
 
-@bot.on.message(text=["Today", "today", "td", "Td"])
+@bot.on.message(text=["Помощь", "help", "Help"])
+async def cmd_help(message):
+    text = "\n".join([
+        "Справка по командам:",
+        "📅 Сегодня / Завтра / Неделя — расписание.",
+        "🔎 Найти препода — поиск пар по преподавателю.",
+        "📚 Материалы — ссылки на методички.",
+        "⚙️ Сменить группу — сброс текущей группы.",
+    ])
+    await message.answer(text, keyboard=build_main_keyboard())
+
+@bot.on.message(text=["Today", "today", "td", "Td", "Сегодня"])
 async def cmd_td(message):
     await asyncio.to_thread(track_user, message.from_id)
     target_date = datetime.now().date()
@@ -175,7 +211,7 @@ async def cmd_td(message):
     res = await make_answer(target_date, group_name) 
     await message.answer(res)
 
-@bot.on.message(text=["Tomorrow", "tomorrow", "tm", "Tm"])
+@bot.on.message(text=["Tomorrow", "tomorrow", "tm", "Tm", "Завтра"])
 async def cmd_tm(message):
     await asyncio.to_thread(track_user, message.from_id)
     target_date = datetime.now().date() + timedelta(days=1)
@@ -186,7 +222,7 @@ async def cmd_tm(message):
     res = await make_answer(target_date, group_name) 
     await message.answer(res)
 
-@bot.on.message(text=["week", "wk", "Wk", "Week"])
+@bot.on.message(text=["week", "wk", "Wk", "Week", "Неделя"])
 async def cmd_week(message):
     await asyncio.to_thread(track_user, message.from_id)
     today: date = date.today()
@@ -203,7 +239,7 @@ async def cmd_week(message):
     await message.answer(text, keyboard=keyboard)
 
 
-@bot.on.message(text=["Find", "find", "fd", "Fd"])
+@bot.on.message(text=["Find", "find", "fd", "Fd", "Найти препода"])
 async def cmd_find_menu(message):
     await asyncio.to_thread(track_user, message.from_id)
     group_name = await asyncio.to_thread(get_group_by_id, message.from_id)
@@ -214,7 +250,7 @@ async def cmd_find_menu(message):
     keyboard = build_teachers_page_keyboard(0)
     await message.answer("Выбери преподавателя (листай кнопками ◀ ▶):", keyboard=keyboard)
 
-@bot.on.message(text=["Mt", "mt", "materials", "Materials"])
+@bot.on.message(text=["Mt", "mt", "materials", "Materials", "Материалы"])
 async def cmd_materials(message):
     await asyncio.to_thread(track_user, message.from_id)
     text = []
@@ -275,20 +311,17 @@ async def handle_event(event: MessageEvent):
         group_name = event.payload.get("group_name")
         await asyncio.to_thread(set_group_by_id, event.user_id, group_name)
         
-        text = (
-            f"✅ Твоя группа: {group_name}\n"
-            "Введи Start или start (без / в начале) для просмотра доступных команд"
-        )
-        await event.edit_message(text, keyboard=None)
-    elif cmd == "find_page":
-        await event.ctx_api.messages.send_message_event_answer(
-            event_id=event.event_id,
-            user_id=event.user_id,
+        text = f"✅ Твоя группа: {group_name}\nТеперь пользуйся кнопками внизу!"
+        
+
+        await event.ctx_api.messages.send(
             peer_id=event.peer_id,
+            message=text,
+            random_id=0,
+            keyboard=build_main_keyboard()
         )
-        page = event.payload.get("page", 0)
-        keyboard = build_teachers_page_keyboard(page)
-        await event.edit_message("Выбери преподавателя (листай кнопками ◀ ▶):", keyboard=keyboard)
+        
+        await event.edit_message("Группа выбрана", keyboard=None)
 
     elif cmd == "teacher":
         await event.ctx_api.messages.send_message_event_answer(
@@ -319,7 +352,15 @@ async def handle_event(event: MessageEvent):
 
         if len(full_text) > 4000:
             for i in range(0, len(full_text), 4000):
-                await event.answer(full_text[i:i+4000])
+                is_last_chunk = (i + 4000 >= len(full_text))
+                kb = build_main_keyboard() if is_last_chunk else None
+                
+                await event.ctx_api.messages.send(
+                    peer_id=event.peer_id,
+                    message=full_text[i:i+4000],
+                    random_id=0,
+                    keyboard=kb
+                )
         else:
             await event.edit_message(full_text, keyboard=None)
 
@@ -330,10 +371,8 @@ async def handler(message):
     user_id = message.from_id
     await asyncio.to_thread(track_user, user_id)
     
-    # Если группа не выбрана — просим выбрать через кнопки
     if not await asyncio.to_thread(get_group_by_id, user_id):
-        keyboard = build_groups_page_keyboard(0)
-        await message.answer("Пожалуйста, сначала выбери свою группу из списка:", keyboard=keyboard)
+        await message.answer("Сначала выбери группу:", keyboard=build_groups_page_keyboard(0))
         return
 
     
