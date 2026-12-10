@@ -151,12 +151,11 @@ async def cmd_begin(message):
     group_name = await asyncio.to_thread(get_group_by_id, message.from_id)
     
     if group_name:
-        text = (
-            f"Твоя текущая группа: {group_name}.\n"
-            "Выбери действие на клавиатуре ниже или напиши команду."
-        )
-        await message.answer(text) 
+        # Группа есть — показываем клавиатуру с кнопками
+        text = f"Твоя текущая группа: {group_name}.\nВыбери действие на клавиатуре ниже:"
+        await message.answer(text, keyboard=build_main_keyboard())  # <-- ВОТ ЭТО
     else:
+        # Группы нет — показываем inline для выбора
         text = "Привет! Для начала выбери свою группу:"
         await message.answer(text, keyboard=build_groups_page_keyboard(0))
 
