@@ -11,7 +11,10 @@ from datetime import datetime, timedelta, date
 from log_config import setup_logging
 import asyncio
 import logging
+import sys
 
+
+sys.dont_write_bytecode = True
 logger = logging.getLogger(__name__)
 
 load_dotenv()
